@@ -120,7 +120,10 @@ async function api(rota, dados = {}) {
   return j;
 }
 function localizar() {
-  if (!servidor && S.lugar !== 2) return Promise.resolve(pos = S.lugar ? { lat: BASE.lat + 0.00016, lng: BASE.lng } : { lat: BASE.lat - 0.0076, lng: BASE.lng });
+  if (!servidor && S.lugar !== 2) { // simulado: em volta da aula que está na tela ou da última aberta
+    const b = Number.isFinite(S.aula?.lat) ? S.aula : local['admin/aulas']().find((a) => a.aberta) || BASE;
+    return Promise.resolve(pos = { lat: b.lat + (S.lugar ? 0.00016 : -0.0076), lng: b.lng });
+  }
   return new Promise((ok, nao) => navigator.geolocation
     ? navigator.geolocation.getCurrentPosition((p) => ok(pos = { lat: p.coords.latitude, lng: p.coords.longitude, erro: Math.round(p.coords.accuracy) }),
       () => nao(new Error('Não consegui sua localização. Libere o acesso no navegador e tente de novo.')), { enableHighAccuracy: true, timeout: 15000 })
@@ -280,7 +283,7 @@ async function carregar() {
   await localizar();
   if (S.aula) S.aula = await api('aula', { id: S.aula.id, pos }); else S.lista = await api('perto', { pos });
 }
-async function fazer(f, topo) {
+async function fazer(f, topo, manter) {
   if (ocupado) return;
   ocupado = true; S.erro = '';
   const campos = [...document.querySelectorAll('#app input')].map((e) => [e.id, e.value]);
@@ -291,7 +294,7 @@ async function fazer(f, topo) {
   }
   ocupado = false;
   desenhar();
-  if (falhou) campos.forEach(([i, v]) => { if ($(i)) $(i).value = v; }); else if (topo) scrollTo(0, 0);
+  if (falhou || manter) campos.forEach(([i, v]) => { if ($(i)) $(i).value = v; }); else if (topo) scrollTo(0, 0);
 }
 const sessao = () => guarda.por('presente-sessao', S.reg ? { id: S.aula.id, token: S.reg.token } : null);
 
@@ -341,7 +344,7 @@ addEventListener('click', (e) => {
   if (a === 'buscar') { buscarEndereco(b); return; }
   if (a === 'aqui') { localizar().then((p) => mp?.por?.(p, true), (x) => { $('busca').textContent = x.message; }); return; }
   if (a === 'copiar') { navigator.clipboard?.writeText(linkAula(S.det)).then(() => { b.textContent = 'Link copiado'; }, () => { b.textContent = 'Não deu para copiar'; }); return; }
-  fazer(() => A[a](b.dataset.v), !['lugar', 'avancar', 'sair', 'ficar', 'atualizar', 'aprovar', 'recusar'].includes(a));
+  fazer(() => A[a](b.dataset.v), !['lugar', 'avancar', 'sair', 'ficar', 'atualizar', 'aprovar', 'recusar'].includes(a), ['lugar', 'avancar'].includes(a));
 });
 addEventListener('submit', (e) => {
   e.preventDefault();
